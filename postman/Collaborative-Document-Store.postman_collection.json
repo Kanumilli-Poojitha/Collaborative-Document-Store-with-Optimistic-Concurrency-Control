@@ -1,0 +1,440 @@
+{
+  "info": {
+    "name": "Collaborative Document Store API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Manual QA and OCC validation scenarios for the collaborative document service."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "slug", "value": "" },
+    { "key": "documentId", "value": "" },
+    { "key": "version", "value": "1" },
+    { "key": "largeContent", "value": "Lorem ipsum dolor sit amet, consectetur adipiscing elit." }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Documents List",
+      "item": [
+        {
+          "name": "GET /documents?page=1&limit=10",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documents?page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);",
+                  "pm.expect(body.data).to.have.property('total');",
+                  "pm.expect(body.data).to.have.property('results');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /documents search",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documents?page=1&limit=10&search=mongodb"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Create and Read",
+      "item": [
+        {
+          "name": "POST /documents valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Portfolio OCC Document\",\n  \"content\": \"Initial content for OCC testing\",\n  \"tags\": [\"mongodb\", \"backend\"],\n  \"author\": {\n    \"id\": \"user-qa\",\n    \"name\": \"QA Engineer\",\n    \"email\": \"qa@example.com\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/documents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(201);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);",
+                  "pm.collectionVariables.set('slug', body.data.slug);",
+                  "pm.collectionVariables.set('documentId', body.data._id);",
+                  "pm.collectionVariables.set('version', String(body.data.version));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /documents invalid body",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"content\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/documents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(400);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /documents/:slug valid",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documents/{{slug}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /documents/:slug invalid",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documents/non-existent-slug-xyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(404);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 OCC Updates",
+      "item": [
+        {
+          "name": "PUT /documents/:id success",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{version}},\n  \"content\": \"Updated content from successful OCC update\",\n  \"tags\": [\"mongodb\", \"backend\", \"occ\"]\n}"
+            },
+            "url": "{{baseUrl}}/documents/{{documentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);",
+                  "pm.collectionVariables.set('version', String(body.data.version));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /documents/:id missing version",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Attempt without version\"\n}"
+            },
+            "url": "{{baseUrl}}/documents/{{documentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(400);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /documents/:id stale version conflict",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"content\": \"Stale write should fail\"\n}"
+            },
+            "url": "{{baseUrl}}/documents/{{documentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(409);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(false);",
+                  "pm.expect(body.error.message).to.eql('Version conflict');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 History and Conflict Simulation",
+      "item": [
+        {
+          "name": "GET /documents/:id/history",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documents/{{documentId}}/history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);",
+                  "pm.expect(body.data).to.have.property('history');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /documents/:id/simulate-conflict",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/documents/{{documentId}}/simulate-conflict"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);",
+                  "pm.expect(body.data.first.status).to.eql(200);",
+                  "pm.expect(body.data.second.status).to.eql(409);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Edge Cases",
+      "item": [
+        {
+          "name": "PUT invalid ObjectId",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"content\": \"Invalid ID test\"\n}"
+            },
+            "url": "{{baseUrl}}/documents/invalid-id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(400);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/documents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(400);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST large content payload",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Large Content Test\",\n  \"content\": \"{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}{{largeContent}}\",\n  \"author\": {\n    \"name\": \"QA\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/documents"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Delete",
+      "item": [
+        {
+          "name": "DELETE /documents/:id valid",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/documents/{{documentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(200);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.success).to.eql(true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /documents/:id invalid",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/documents/invalid-id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.response.to.have.status(400);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
